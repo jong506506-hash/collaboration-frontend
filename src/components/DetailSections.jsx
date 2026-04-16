@@ -23,37 +23,37 @@ export function TeamDetailSection({
   return (
     <DetailPanel
       eyebrow="Team Detail"
-      title={selectedTeam ? selectedTeam.name : '선택된 팀 없음'}
-      description="선택한 팀의 구성원과 업무 분포를 빠르게 확인할 수 있습니다."
+      title={selectedTeam ? selectedTeam.name : 'No team selected'}
+      description="Review team details, linked members, and work distribution in one place."
       actions={actions}
     >
       {selectedTeam ? (
         <>
           <DetailGrid
             items={[
-              ['팀 코드', selectedTeam.teamCode],
-              ['활성 여부', selectedTeam.active ? '활성' : '비활성'],
-              ['등록된 사용자', `${selectedTeamUsers.length}명`],
-              ['등록된 업무', `${selectedTeamWorkItems.length}건`],
+              ['Team Code', selectedTeam.teamCode],
+              ['Active', selectedTeam.active ? 'Active' : 'Inactive'],
+              ['Registered Members', `${selectedTeamUsers.length}`],
+              ['Tracked Work Items', `${selectedTeamWorkItems.length}`],
             ]}
           />
           <DescriptionBlock
-            title="팀 설명"
-            content={selectedTeam.description || '아직 팀 설명이 없습니다.'}
+            title="Team Description"
+            content={selectedTeam.description || 'No team description has been written yet.'}
           />
           <MiniList
-            title="이 팀의 사용자"
-            emptyMessage="이 팀에 속한 사용자가 없습니다."
+            title="Team Members"
+            emptyMessage="There are no members linked to this team yet."
             items={selectedTeamUsers.map((user) => ({
               key: user.employeeNumber,
-              label: `${user.name} · ${user.roleTitle || '직책 없음'}`,
+              label: `${user.name} / ${user.roleTitle || 'No role title'}`,
               meta: user.employeeNumber,
               onClick: () => onSelectUser(user.employeeNumber),
             }))}
           />
         </>
       ) : (
-        <p className="empty-state">왼쪽 팀 카드를 눌러 상세 정보를 확인하세요.</p>
+        <p className="empty-state">Choose a team card to review its details.</p>
       )}
     </DetailPanel>
   )
@@ -69,64 +69,64 @@ export function UserDetailSection({
   return (
     <DetailPanel
       eyebrow="User Detail"
-      title={selectedUser ? selectedUser.name : '선택된 사용자 없음'}
-      description="사용자 정보, 현재 상태, 담당 업무를 한 패널에서 확인합니다."
+      title={selectedUser ? selectedUser.name : 'No user selected'}
+      description="See user profile, current availability, and connected work items."
       actions={actions}
     >
       {selectedUser ? (
         <>
           <DetailGrid
             items={[
-              ['사번', selectedUser.employeeNumber],
-              ['이메일', selectedUser.email],
-              ['직책', selectedUser.roleTitle || '직책 없음'],
-              ['소속 팀', selectedUser.primaryTeamName || '팀 미지정'],
+              ['Employee Number', selectedUser.employeeNumber],
+              ['Email', selectedUser.email],
+              ['Role Title', selectedUser.roleTitle || 'No role title'],
+              ['Primary Team', selectedUser.primaryTeamName || 'No team assigned'],
             ]}
           />
 
           <div className="status-highlight">
             <div>
-              <span className="detail-label">현재 상태</span>
+              <span className="detail-label">Current Status</span>
               <strong>
                 {selectedUserStatus
                   ? formatEnumLabel(selectedUserStatus.availabilityStatus)
-                  : '기록 없음'}
+                  : 'No status recorded'}
               </strong>
             </div>
             <span className={`pill ${selectedUserStatus ? 'accent' : ''}`}>
               {selectedUserStatus?.substituteUserName
-                ? `대체 담당자: ${selectedUserStatus.substituteUserName}`
-                : '대체 담당자 없음'}
+                ? `Backup: ${selectedUserStatus.substituteUserName}`
+                : 'No backup user'}
             </span>
           </div>
 
           <DescriptionBlock
-            title="상태 메모"
-            content={selectedUserStatus?.statusMessage || '상태 메모가 없습니다.'}
+            title="Status Note"
+            content={selectedUserStatus?.statusMessage || 'No status note has been added.'}
           />
 
           <DetailGrid
             items={[
-              ['시작 시각', formatDateTime(selectedUserStatus?.availableFrom)],
-              ['복귀 예정', formatDateTime(selectedUserStatus?.availableUntil)],
-              ['활성 여부', selectedUser.active ? '활성' : '비활성'],
-              ['연결된 업무 수', `${selectedUserWorkItems.length}건`],
+              ['Available From', formatDateTime(selectedUserStatus?.availableFrom)],
+              ['Available Until', formatDateTime(selectedUserStatus?.availableUntil)],
+              ['Active', selectedUser.active ? 'Active' : 'Inactive'],
+              ['Connected Work Items', `${selectedUserWorkItems.length}`],
             ]}
           />
 
           <MiniList
-            title="담당 업무"
-            emptyMessage="이 사용자와 연결된 업무가 없습니다."
+            title="Assigned Work Items"
+            emptyMessage="No work items are connected to this user yet."
             items={selectedUserWorkItems.map((workItem) => ({
               key: workItem.workCode,
               label: workItem.title,
-              meta: `${formatEnumLabel(workItem.workStatus)} · ${formatEnumLabel(workItem.priority)}`,
+              meta: `${formatEnumLabel(workItem.workStatus)} / ${formatEnumLabel(workItem.priority)}`,
               onClick: () => onSelectWork(workItem.workCode),
             }))}
           />
         </>
       ) : (
-        <p className="empty-state">왼쪽 사용자 카드를 눌러 상세 정보를 확인하세요.</p>
+        <p className="empty-state">Choose a user card to review detailed information.</p>
       )}
     </DetailPanel>
   )
@@ -137,15 +137,17 @@ export function WorkDetailSection({
   primaryAssigneeStatus,
   backupAssigneeStatus,
   selectedWorkHandoverDocuments,
+  selectedWorkPersonalWorkspaces,
   onSelectUser,
+  onSelectWorkspace,
   onSelectHandover,
   actions,
 }) {
   return (
     <DetailPanel
       eyebrow="Work Detail"
-      title={selectedWorkItem ? selectedWorkItem.title : '선택된 업무 없음'}
-      description="긴 요약과 담당자 상태를 함께 보면서 업무 연속성 위험을 파악합니다."
+      title={selectedWorkItem ? selectedWorkItem.title : 'No work selected'}
+      description="Review the work summary, assignee status, handover docs, and linked workspaces."
       actions={actions}
     >
       {selectedWorkItem ? (
@@ -163,28 +165,28 @@ export function WorkDetailSection({
           </div>
 
           <DescriptionBlock
-            title="업무 요약"
-            content={selectedWorkItem.summary || '등록된 업무 요약이 없습니다.'}
+            title="Work Summary"
+            content={selectedWorkItem.summary || 'No work summary has been recorded yet.'}
           />
 
           <DetailGrid
             items={[
-              ['소유 팀', selectedWorkItem.owningTeamName || '팀 미지정'],
-              ['주 담당자', selectedWorkItem.primaryAssigneeName || '없음'],
-              ['대체 담당자', selectedWorkItem.backupAssigneeName || '없음'],
-              ['마감일', formatDate(selectedWorkItem.dueDate)],
-              ['마지막 검토', formatDateTime(selectedWorkItem.lastReviewedAt)],
-              ['지식 편중 위험', selectedWorkItem.criticalKnowledgeRisk ? '예' : '아니오'],
-              ['인수인계 필요', selectedWorkItem.needsHandover ? '예' : '아니오'],
+              ['Owning Team', selectedWorkItem.owningTeamName || 'No team assigned'],
+              ['Primary Assignee', selectedWorkItem.primaryAssigneeName || 'None'],
+              ['Backup Assignee', selectedWorkItem.backupAssigneeName || 'None'],
+              ['Due Date', formatDate(selectedWorkItem.dueDate)],
+              ['Last Reviewed', formatDateTime(selectedWorkItem.lastReviewedAt)],
+              ['Knowledge Risk', selectedWorkItem.criticalKnowledgeRisk ? 'Yes' : 'No'],
+              ['Needs Handover', selectedWorkItem.needsHandover ? 'Yes' : 'No'],
             ]}
           />
 
           <MiniList
-            title="담당자 상태"
-            emptyMessage="연결된 담당자 상태 정보가 없습니다."
+            title="Assignee Status"
+            emptyMessage="No linked assignee status is available."
             items={[
               buildAssigneeStatusItem(
-                '주 담당자',
+                'Primary Assignee',
                 selectedWorkItem.primaryAssigneeName,
                 primaryAssigneeStatus,
                 () =>
@@ -192,7 +194,7 @@ export function WorkDetailSection({
                   onSelectUser(selectedWorkItem.primaryAssigneeEmployeeNumber),
               ),
               buildAssigneeStatusItem(
-                '대체 담당자',
+                'Backup Assignee',
                 selectedWorkItem.backupAssigneeName,
                 backupAssigneeStatus,
                 () =>
@@ -203,18 +205,29 @@ export function WorkDetailSection({
           />
 
           <MiniList
-            title="연결된 인수인계 문서"
-            emptyMessage="아직 연결된 인수인계 문서가 없습니다."
+            title="Linked Handover Documents"
+            emptyMessage="No linked handover documents yet."
             items={(selectedWorkHandoverDocuments || []).map((document) => ({
               key: String(document.id),
               label: document.title,
-              meta: `수정 ${formatDateTime(document.updatedAt)} · 작성자 ${document.authorName}`,
+              meta: `Updated ${formatDateTime(document.updatedAt)} / author ${document.authorName}`,
               onClick: () => onSelectHandover(document.id, document.workCode),
+            }))}
+          />
+
+          <MiniList
+            title="Linked Personal Workspaces"
+            emptyMessage="No linked personal workspace yet."
+            items={(selectedWorkPersonalWorkspaces || []).map((workspace) => ({
+              key: workspace.ownerEmployeeNumber,
+              label: workspace.title,
+              meta: `${workspace.ownerName} / ${formatEnumLabel(workspace.visibilityScope)}`,
+              onClick: () => onSelectWorkspace(workspace.ownerEmployeeNumber),
             }))}
           />
         </>
       ) : (
-        <p className="empty-state">업무 카드를 눌러 상세 정보를 확인하세요.</p>
+        <p className="empty-state">Choose a work card to review its linked continuity details.</p>
       )}
     </DetailPanel>
   )

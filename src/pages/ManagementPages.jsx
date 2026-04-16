@@ -257,6 +257,7 @@ export function UsersPage({
   selectedUserStatus,
   selectedUserWorkItems,
   setSelectedWorkCode,
+  onOpenWorkspace,
   startUserEdit,
   startStatusEdit,
   userForm,
@@ -296,6 +297,9 @@ export function UsersPage({
           actions={
             selectedUser && canManageUsers ? (
               <div className="panel-actions">
+                <button type="button" className="ghost-button" onClick={() => onOpenWorkspace(selectedUser.employeeNumber)}>
+                  Workspace
+                </button>
                 <button type="button" className="ghost-button" onClick={() => startUserEdit(selectedUser)}>
                   사용자 수정
                 </button>
@@ -400,7 +404,9 @@ export function WorkItemsPage({
   primaryAssigneeStatus,
   backupAssigneeStatus,
   selectedWorkHandoverDocuments,
+  selectedWorkPersonalWorkspaces,
   onOpenUser,
+  onOpenWorkspace,
   onOpenHandover,
   onSelectHandover,
   startWorkEdit,
@@ -442,7 +448,9 @@ export function WorkItemsPage({
           primaryAssigneeStatus={primaryAssigneeStatus}
           backupAssigneeStatus={backupAssigneeStatus}
           selectedWorkHandoverDocuments={selectedWorkHandoverDocuments}
+          selectedWorkPersonalWorkspaces={selectedWorkPersonalWorkspaces}
           onSelectUser={onOpenUser}
+          onSelectWorkspace={onOpenWorkspace}
           onSelectHandover={onSelectHandover}
           actions={
             selectedWorkItem ? (

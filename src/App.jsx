@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import './App.css'
 import { buildStatusPayload, buildWorkPayload } from './components/FormSections'
@@ -11,6 +11,8 @@ import {
   WorkItemsPage,
 } from './pages/ManagementPages'
 import { HandoverRoutePage, handoverFormInitialState } from './pages/HandoverPages'
+import { PersonalWorkspacePage, personalWorkspaceFormInitialState } from './pages/WorkspacePages'
+import { SearchPage } from './pages/SearchPages'
 import {
   QuestionCenterRoutePage,
   questionAnswerFormInitialState,
@@ -78,6 +80,7 @@ function App() {
   const [statuses, setStatuses] = useState([])
   const [workItems, setWorkItems] = useState([])
   const [handoverDocuments, setHandoverDocuments] = useState([])
+  const [personalWorkspaces, setPersonalWorkspaces] = useState([])
   const [questionThreads, setQuestionThreads] = useState([])
   const [notifications, setNotifications] = useState([])
   const [signupRequests, setSignupRequests] = useState([])
@@ -92,6 +95,7 @@ function App() {
   const [selectedTeamCode, setSelectedTeamCode] = useState('')
   const [selectedUserEmployeeNumber, setSelectedUserEmployeeNumber] = useState('')
   const [selectedWorkCode, setSelectedWorkCode] = useState('')
+  const [selectedWorkspaceEmployeeNumber, setSelectedWorkspaceEmployeeNumber] = useState('')
   const [selectedQuestionDetail, setSelectedQuestionDetail] = useState(null)
   const [editingHandoverDocumentId, setEditingHandoverDocumentId] = useState('')
 
@@ -99,12 +103,14 @@ function App() {
   const [editingEmployeeNumber, setEditingEmployeeNumber] = useState('')
   const [editingStatusUserId, setEditingStatusUserId] = useState('')
   const [editingWorkCode, setEditingWorkCode] = useState('')
+  const [editingWorkspaceEmployeeNumber, setEditingWorkspaceEmployeeNumber] = useState('')
 
   const [teamForm, setTeamForm] = useState(teamFormInitialState)
   const [userForm, setUserForm] = useState(userFormInitialState)
   const [statusForm, setStatusForm] = useState(statusFormInitialState)
   const [workForm, setWorkForm] = useState(workFormInitialState)
   const [handoverForm, setHandoverForm] = useState(handoverFormInitialState)
+  const [personalWorkspaceForm, setPersonalWorkspaceForm] = useState(personalWorkspaceFormInitialState)
   const [questionForm, setQuestionForm] = useState(questionFormInitialState)
   const [questionAnswerForm, setQuestionAnswerForm] = useState(questionAnswerFormInitialState)
   const [questionStatusForm, setQuestionStatusForm] = useState(questionStatusFormInitialState)
@@ -117,6 +123,7 @@ function App() {
   const canManageTeams = isAdmin
   const canManageUsers = isAdmin
   const canManageWorkItems = isAdmin || isManager
+  const canManageAllWorkspaces = isAdmin || isManager
 
   const unreadNotificationCount = notifications.filter((notification) => !notification.read).length
   const recentUnreadNotifications = notifications.filter((notification) => !notification.read).slice(0, 5)
@@ -131,6 +138,13 @@ function App() {
     { to: '/handover-docs', label: '인수인계', end: false },
     { to: '/questions', label: '질문 센터', end: false },
   ], [])
+
+  const navigationItems = useMemo(() => {
+    const items = [...availableNavItems]
+    items.splice(1, 0, { to: '/search', label: '통합 검색', end: false })
+    items.splice(5, 0, { to: '/my-workspace', label: '내 업무 공간', end: false })
+    return items
+  }, [availableNavItems])
 
   const statusEditableUsers = useMemo(() => {
     if (!currentUser) {
@@ -152,7 +166,7 @@ function App() {
     return selectedUserEmployeeNumber === currentUser.employeeNumber
   }, [currentUser, isAdmin, isManager, selectedUserEmployeeNumber])
 
-  async function request(path, options = {}) {
+  const request = useCallback(async (path, options = {}) => {
     const { headers: optionHeaders, ...restOptions } = options
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...restOptions,
@@ -175,7 +189,7 @@ function App() {
     }
 
     return response.json()
-  }
+  }, [currentUser?.employeeNumber])
 
   async function loadPublicTeams() {
     try {
@@ -195,12 +209,13 @@ function App() {
     setError('')
 
     try {
-      const [teamData, userData, statusData, workData, handoverData, questionData] = await Promise.all([
+      const [teamData, userData, statusData, workData, handoverData, workspaceData, questionData] = await Promise.all([
         request('/api/teams'),
         request('/api/users'),
         request('/api/user-statuses'),
         request('/api/work-items'),
         request('/api/handover-documents'),
+        request('/api/personal-workspaces'),
         request('/api/question-threads'),
       ])
 
@@ -210,6 +225,7 @@ function App() {
         setStatuses(statusData)
         setWorkItems(workData)
         setHandoverDocuments(handoverData)
+        setPersonalWorkspaces(workspaceData)
         setQuestionThreads(questionData)
       })
     } catch (loadError) {
@@ -288,6 +304,7 @@ function App() {
       setStatuses([])
       setWorkItems([])
       setHandoverDocuments([])
+      setPersonalWorkspaces([])
       setQuestionThreads([])
       setNotifications([])
       setSignupRequests([])
@@ -299,6 +316,20 @@ function App() {
     loadNotifications()
     loadSignupRequests()
   }, [currentUser, isAdmin])
+
+  useEffect(() => {
+    if (!currentUser) {
+      return
+    }
+
+    if (!editingWorkspaceEmployeeNumber) {
+      setPersonalWorkspaceForm((current) => ({
+        ...personalWorkspaceFormInitialState,
+        ownerEmployeeNumber: current.ownerEmployeeNumber || currentUser.employeeNumber,
+        title: current.title || `${currentUser.name} 업무 공간`,
+      }))
+    }
+  }, [currentUser, editingWorkspaceEmployeeNumber])
 
   useEffect(() => {
     if (!currentUser) {
@@ -315,6 +346,25 @@ function App() {
   useEffect(() => syncSelection(teams, selectedTeamCode, setSelectedTeamCode, 'teamCode'), [teams, selectedTeamCode])
   useEffect(() => syncSelection(users, selectedUserEmployeeNumber, setSelectedUserEmployeeNumber, 'employeeNumber'), [users, selectedUserEmployeeNumber])
   useEffect(() => syncSelection(workItems, selectedWorkCode, setSelectedWorkCode, 'workCode'), [workItems, selectedWorkCode])
+  useEffect(() => {
+    if (!personalWorkspaces.length) {
+      setSelectedWorkspaceEmployeeNumber('')
+      return
+    }
+
+    if (
+      selectedWorkspaceEmployeeNumber &&
+      personalWorkspaces.some((workspace) => workspace.ownerEmployeeNumber === selectedWorkspaceEmployeeNumber)
+    ) {
+      return
+    }
+
+    const ownWorkspace = currentUser
+      ? personalWorkspaces.find((workspace) => workspace.ownerEmployeeNumber === currentUser.employeeNumber)
+      : null
+
+    setSelectedWorkspaceEmployeeNumber(ownWorkspace?.ownerEmployeeNumber || personalWorkspaces[0].ownerEmployeeNumber)
+  }, [personalWorkspaces, selectedWorkspaceEmployeeNumber, currentUser])
 
   useEffect(() => {
     if (!currentUser) {
@@ -411,6 +461,7 @@ function App() {
     setStatuses([])
     setWorkItems([])
     setHandoverDocuments([])
+    setPersonalWorkspaces([])
     setQuestionThreads([])
     setNotifications([])
     setSignupRequests([])
@@ -566,6 +617,36 @@ function App() {
     }, '인수인계 문서 저장에 실패했습니다.')
   }
 
+  async function handlePersonalWorkspaceSubmit(event) {
+    event.preventDefault()
+    await runSubmit('workspace', async () => {
+      const targetEmployeeNumber = personalWorkspaceForm.ownerEmployeeNumber || currentUser.employeeNumber
+      const saved = await request(`/api/personal-workspaces/${targetEmployeeNumber}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: personalWorkspaceForm.title,
+          visibilityScope: personalWorkspaceForm.visibilityScope,
+          roleSummary: personalWorkspaceForm.roleSummary || null,
+          responsibilitySummary: personalWorkspaceForm.responsibilitySummary || null,
+          currentFocus: personalWorkspaceForm.currentFocus || null,
+          recurringWorkNotes: personalWorkspaceForm.recurringWorkNotes || null,
+          faqNotes: personalWorkspaceForm.faqNotes || null,
+          cautionNotes: personalWorkspaceForm.cautionNotes || null,
+          systemNotes: personalWorkspaceForm.systemNotes || null,
+          referenceLinks: personalWorkspaceForm.referenceLinks || null,
+          linkedWorkCodes: personalWorkspaceForm.linkedWorkCodes || [],
+          linkedHandoverDocumentIds: personalWorkspaceForm.linkedHandoverDocumentIds || [],
+        }),
+      })
+
+      await loadWorkspaceData()
+      setSelectedWorkspaceEmployeeNumber(saved.ownerEmployeeNumber)
+      resetPersonalWorkspaceEditor(saved.ownerEmployeeNumber)
+      setNotice(editingWorkspaceEmployeeNumber ? '업무 공간을 수정했습니다.' : '업무 공간을 저장했습니다.')
+      navigate(`/my-workspace?employeeNumber=${encodeURIComponent(saved.ownerEmployeeNumber)}`)
+    }, '업무 공간 저장에 실패했습니다.')
+  }
+
   async function handleQuestionSubmit(event) {
     event.preventDefault()
     await runSubmit('question', async () => {
@@ -613,6 +694,22 @@ function App() {
     }, '답변 등록에 실패했습니다.')
   }
 
+  async function handleQuestionKnowledgeCapture(questionId, answerId, targetWorkspaceEmployeeNumber) {
+    await runSubmit(`knowledge-capture-${answerId}`, async () => {
+      const savedWorkspace = await request(`/api/question-threads/${questionId}/knowledge-capture`, {
+        method: 'POST',
+        body: JSON.stringify({
+          answerId,
+          targetWorkspaceEmployeeNumber,
+        }),
+      })
+
+      await loadWorkspaceData()
+      setSelectedWorkspaceEmployeeNumber(savedWorkspace.ownerEmployeeNumber)
+      setNotice(`답변을 ${savedWorkspace.ownerName} 업무 공간 FAQ에 저장했습니다.`)
+    }, '답변을 문서 자산으로 저장하지 못했습니다.')
+  }
+
   async function handleQuestionStatusSubmit(event, questionId) {
     event.preventDefault()
     await runSubmit('question-status', async () => {
@@ -654,6 +751,15 @@ function App() {
   function resetHandoverEditor() {
     setEditingHandoverDocumentId('')
     setHandoverForm(handoverFormInitialState)
+  }
+
+  function resetPersonalWorkspaceEditor(ownerEmployeeNumber = currentUser?.employeeNumber || '') {
+    setEditingWorkspaceEmployeeNumber('')
+    setPersonalWorkspaceForm({
+      ...personalWorkspaceFormInitialState,
+      ownerEmployeeNumber,
+      title: ownerEmployeeNumber ? `${ownerEmployeeNumber} workspace` : '',
+    })
   }
 
   function startTeamEdit(team) {
@@ -730,6 +836,26 @@ function App() {
     navigate(`/handover-docs/${document.id}?workCode=${encodeURIComponent(document.workCode || '')}`)
   }
 
+  function startPersonalWorkspaceEdit(workspace) {
+    navigate(`/my-workspace?employeeNumber=${encodeURIComponent(workspace.ownerEmployeeNumber)}`)
+    setEditingWorkspaceEmployeeNumber(workspace.ownerEmployeeNumber)
+    setPersonalWorkspaceForm({
+      ownerEmployeeNumber: workspace.ownerEmployeeNumber,
+      title: workspace.title || '',
+      visibilityScope: workspace.visibilityScope || 'TEAM',
+      roleSummary: workspace.roleSummary || '',
+      responsibilitySummary: workspace.responsibilitySummary || '',
+      currentFocus: workspace.currentFocus || '',
+      recurringWorkNotes: workspace.recurringWorkNotes || '',
+      faqNotes: workspace.faqNotes || '',
+      cautionNotes: workspace.cautionNotes || '',
+      systemNotes: workspace.systemNotes || '',
+      referenceLinks: workspace.referenceLinks || '',
+      linkedWorkCodes: (workspace.linkedWorkItems || []).map((item) => item.workCode),
+      linkedHandoverDocumentIds: (workspace.linkedHandoverDocuments || []).map((document) => document.id),
+    })
+  }
+
   function openHandoverForWork(workCode) {
     setEditingHandoverDocumentId('')
     setHandoverForm({
@@ -737,6 +863,11 @@ function App() {
       workCode,
     })
     navigate(`/handover-docs?workCode=${encodeURIComponent(workCode)}&create=1`)
+  }
+
+  function openWorkspaceForUser(employeeNumber) {
+    setSelectedWorkspaceEmployeeNumber(employeeNumber)
+    navigate(`/my-workspace?employeeNumber=${encodeURIComponent(employeeNumber)}`)
   }
 
   const selectedTeam = teams.find((team) => team.teamCode === selectedTeamCode) ?? null
@@ -765,6 +896,10 @@ function App() {
     : null
   const selectedWorkHandoverDocuments = selectedWorkItem
     ? handoverDocuments.filter((document) => document.workCode === selectedWorkItem.workCode)
+    : []
+  const selectedWorkPersonalWorkspaces = selectedWorkItem
+    ? personalWorkspaces.filter((workspace) =>
+        workspace.linkedWorkItems?.some((item) => item.workCode === selectedWorkItem.workCode))
     : []
 
   const metrics = [
@@ -814,9 +949,7 @@ function App() {
           </form>
 
           <p className="auth-hint">
-            기존 사용자는 초기 비밀번호가 사번과 동일합니다. 사용자가 하나도 없던 환경이라면 기본 계정
-            <code> ADMIN / admin1234 </code>
-            로 먼저 로그인할 수 있습니다.
+            계정이 없다면 아래 가입 요청을 먼저 등록하고, 이미 계정이 있다면 관리자에게 초기 로그인 안내를 받으세요.
           </p>
 
           <SignupRequestFormSection
@@ -861,7 +994,7 @@ function App() {
         </section>
 
         <nav className="nav-stack">
-          {availableNavItems.map((item) => (
+          {navigationItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -994,6 +1127,7 @@ function App() {
                   setSelectedWorkCode(workCode)
                   navigate('/work-items')
                 }}
+                onOpenWorkspace={openWorkspaceForUser}
                 startUserEdit={startUserEdit}
                 startStatusEdit={startStatusEdit}
                 userForm={userForm}
@@ -1034,6 +1168,33 @@ function App() {
             }
           />
           <Route
+            path="/search"
+            element={
+              <SearchPage
+                request={request}
+                onOpenTeam={(teamCode) => {
+                  setSelectedTeamCode(teamCode)
+                  navigate('/teams')
+                }}
+                onOpenUser={(employeeNumber) => {
+                  setSelectedUserEmployeeNumber(employeeNumber)
+                  navigate('/users')
+                }}
+                onOpenWork={(workCode) => {
+                  setSelectedWorkCode(workCode)
+                  navigate('/work-items')
+                }}
+                onOpenHandover={(documentId, workCode) => {
+                  navigate(`/handover-docs/${documentId}?workCode=${encodeURIComponent(workCode)}`)
+                }}
+                onOpenWorkspace={openWorkspaceForUser}
+                onOpenQuestion={(questionId) => {
+                  navigate(`/questions/${questionId}`)
+                }}
+              />
+            }
+          />
+          <Route
             path="/work-items"
             element={
               <WorkItemsPage
@@ -1044,10 +1205,12 @@ function App() {
                 primaryAssigneeStatus={primaryAssigneeStatus}
                 backupAssigneeStatus={backupAssigneeStatus}
                 selectedWorkHandoverDocuments={selectedWorkHandoverDocuments}
+                selectedWorkPersonalWorkspaces={selectedWorkPersonalWorkspaces}
                 onOpenUser={(employeeNumber) => {
                   setSelectedUserEmployeeNumber(employeeNumber)
                   navigate('/users')
                 }}
+                onOpenWorkspace={openWorkspaceForUser}
                 onOpenHandover={openHandoverForWork}
                 onSelectHandover={(documentId, workCode) => {
                   navigate(`/handover-docs/${documentId}?workCode=${encodeURIComponent(workCode)}`)
@@ -1062,6 +1225,39 @@ function App() {
                 editingWorkCode={editingWorkCode}
                 resetWorkEditor={resetWorkEditor}
                 canManageWorkItems={canManageWorkItems}
+              />
+            }
+          />
+          <Route
+            path="/my-workspace"
+            element={
+              <PersonalWorkspacePage
+                currentUser={currentUser}
+                workspaces={personalWorkspaces}
+                users={users}
+                workItems={workItems}
+                handoverDocuments={handoverDocuments}
+                selectedWorkspaceEmployeeNumber={selectedWorkspaceEmployeeNumber}
+                setSelectedWorkspaceEmployeeNumber={setSelectedWorkspaceEmployeeNumber}
+                form={personalWorkspaceForm}
+                setForm={setPersonalWorkspaceForm}
+                onSubmit={handlePersonalWorkspaceSubmit}
+                onStartEdit={startPersonalWorkspaceEdit}
+                onCancelEdit={resetPersonalWorkspaceEditor}
+                submittingKey={submittingKey}
+                editingWorkspaceEmployeeNumber={editingWorkspaceEmployeeNumber}
+                canManageAllWorkspaces={canManageAllWorkspaces}
+                onOpenUser={(employeeNumber) => {
+                  setSelectedUserEmployeeNumber(employeeNumber)
+                  navigate('/users')
+                }}
+                onOpenWork={(workCode) => {
+                  setSelectedWorkCode(workCode)
+                  navigate('/work-items')
+                }}
+                onOpenHandover={(documentId, workCode) => {
+                  navigate(`/handover-docs/${documentId}?workCode=${encodeURIComponent(workCode)}`)
+                }}
               />
             }
           />
@@ -1128,8 +1324,18 @@ function App() {
                 setStatusForm={setQuestionStatusForm}
                 onCreateQuestion={handleQuestionSubmit}
                 onCreateAnswer={handleQuestionAnswerSubmit}
+                onCaptureKnowledge={handleQuestionKnowledgeCapture}
                 onUpdateStatus={handleQuestionStatusSubmit}
                 submittingKey={submittingKey}
+                request={request}
+                onOpenWork={(workCode) => {
+                  setSelectedWorkCode(workCode)
+                  navigate('/work-items')
+                }}
+                onOpenWorkspace={openWorkspaceForUser}
+                onOpenHandover={(documentId, workCode) => {
+                  navigate(`/handover-docs/${documentId}?workCode=${encodeURIComponent(workCode)}`)
+                }}
               />
             }
           />
@@ -1154,8 +1360,18 @@ function App() {
                 setStatusForm={setQuestionStatusForm}
                 onCreateQuestion={handleQuestionSubmit}
                 onCreateAnswer={handleQuestionAnswerSubmit}
+                onCaptureKnowledge={handleQuestionKnowledgeCapture}
                 onUpdateStatus={handleQuestionStatusSubmit}
                 submittingKey={submittingKey}
+                request={request}
+                onOpenWork={(workCode) => {
+                  setSelectedWorkCode(workCode)
+                  navigate('/work-items')
+                }}
+                onOpenWorkspace={openWorkspaceForUser}
+                onOpenHandover={(documentId, workCode) => {
+                  navigate(`/handover-docs/${documentId}?workCode=${encodeURIComponent(workCode)}`)
+                }}
               />
             }
           />
